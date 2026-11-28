@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: Risevestacademy/campus-software-factory/.github/actions/factory-pr-review@50206919a14543fbfabedd455ceec0d360e668ac
+      - uses: Risevestacademy/campus-software-factory/.github/actions/factory-pr-review@8ecc4acfe5e606629542f8d25bb967b99c777e0b
         with:
           repository: ${{ github.repository }}
           workflow-run-id: ${{ github.event.workflow_run.id }}
