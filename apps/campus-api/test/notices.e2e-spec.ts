@@ -48,6 +48,7 @@ const MIGRATIONS = fileURLToPath(
 );
 const SECRET = 'an-e2e-session-secret-of-at-least-32-chars';
 const MISSING = '00000000-0000-4000-8000-000000000000';
+const LIVE_GUEST_ACCESS_EXPIRES_AT = new Date(Date.now() + 86_400_000);
 const INTERNAL_NAMES =
   /comments_|notices_|cohort_members|author_id|target_id|target_type|created_at/;
 const db = drizzle(new PGlite(), { schema });
@@ -263,14 +264,14 @@ describe('notice wall (e2e)', () => {
           cohortId: c1.id,
           userId: guestLive.id,
           role: CohortRole.Guest,
-          accessExpiresAt: new Date('2026-12-01T00:00:00.000Z'),
+          accessExpiresAt: LIVE_GUEST_ACCESS_EXPIRES_AT,
         },
         {
           cohortId: c1.id,
           userId: guestOnTrack.id,
           role: CohortRole.Guest,
           cohortTrackId: c1t1.id,
-          accessExpiresAt: new Date('2026-12-01T00:00:00.000Z'),
+          accessExpiresAt: LIVE_GUEST_ACCESS_EXPIRES_AT,
         },
         {
           cohortId: c1.id,
