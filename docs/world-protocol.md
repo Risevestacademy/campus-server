@@ -443,6 +443,9 @@ space you stand in; you join it with a LiveKit client.
   stays is removed, and revokes the old call's token, so it cannot rejoin
   with it. A new `call` can also come without a step, when the
   space's call changes (its row appears, or its hearing or radii change).
+  A change to `call.mayRecord` alone sends a new `call` too, but it is the
+  same room with the same `url` and `token`: stay in it and just show or
+  hide the Record button.
   World restarting leaves you in your call; the `call` you get after
   reconnecting replaces it.
 - **`call.hearing`** says whom to listen to:
@@ -454,6 +457,11 @@ space you stand in; you join it with a LiveKit client.
     tiles, using the positions you already draw. `nearby` comes whenever
     the list changes, and can arrive before the `call` it belongs to: keep
     the latest. Stepping out of a proximity space sends an empty one.
+- **`call.mayRecord`** is true when you may start and stop a recording of
+  this call: an admin, or the cohort's professor or mentor that this
+  designated space's list names, and only where people hear each other as
+  one room. It is always false in a proximity space. Show the Record
+  button from it; the recording endpoints decide again.
 - **A participant's identity** is their user id, a colon, and a suffix that
   changes each time they join. Match it to `nearby` and to avatars by the
   part before the colon.

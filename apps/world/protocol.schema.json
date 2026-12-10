@@ -181,6 +181,10 @@
         "subscribeRadius": {
           "type": "number",
           "description": "In tiles, for proximity: how far `nearby` reaches."
+        },
+        "mayRecord": {
+          "type": "boolean",
+          "description": "You may record this call: you are an admin, or the cohort’s professor or mentor that this designated space’s list names, and people here hear each other as one room rather than by proximity. The recording endpoints decide again."
         }
       },
       "required": [
@@ -189,7 +193,8 @@
         "token",
         "hearing",
         "audibleRadius",
-        "subscribeRadius"
+        "subscribeRadius",
+        "mayRecord"
       ],
       "additionalProperties": false,
       "description": "The audio call for the space you are standing in. A participant’s identity starts with their user id and a colon."

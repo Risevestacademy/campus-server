@@ -70,6 +70,12 @@ export const COHORT_ROLES = {
   Guest: 'guest',
 } as const;
 
+/** The cohort roles that count as staff in a designated space. */
+const STAFF_ROLES: readonly string[] = [
+  COHORT_ROLES.Professor,
+  COHORT_ROLES.Mentor,
+];
+
 /**
  * The one `student_status` that counts a student in good standing, mirrored
  * from campus-api's `StudentStatus`. A student row with any other status — or
@@ -261,6 +267,29 @@ export function mayEnter(
     default:
       return false;
   }
+}
+
+/**
+ * Whether somebody may act as staff in this space: an admin anywhere in the
+ * campus, or one of the cohort's professors or mentors in a designated space
+ * whose list names them. They must also be able to enter it, so staff are not
+ * let into a retired or half-set-up space to act.
+ *
+ * Whether what they may do there is record its call or moderate somebody in
+ * it belongs to the caller; both start from this rule.
+ */
+export function mayStaff(
+  person: PersonFacts,
+  space: SpaceFacts,
+  at: Date,
+): boolean {
+  return (
+    (hasAdminPowers(person.systemRole) ||
+      (person.membership !== null &&
+        STAFF_ROLES.includes(person.membership.role) &&
+        space.access === SPACE_ACCESS.Designated)) &&
+    mayEnter(person, space, at)
+  );
 }
 
 /** Whether a live entry on this space's list names them at `at`. */

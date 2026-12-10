@@ -11,6 +11,16 @@ export interface CallSpec {
   hearing: 'room' | 'proximity';
   audibleRadius: number;
   subscribeRadius: number;
+  /** Whether this socket's person may record this space's call. */
+  mayRecord: boolean;
+}
+
+/** The call this socket was last handed, and what it may join it with. */
+export interface HandedCall extends CallSpec {
+  identity: string;
+  /** Null while the token is being minted. */
+  url: string | null;
+  token: string | null;
 }
 
 /**
@@ -63,7 +73,7 @@ export interface Connection {
    */
   membership: CohortMembershipFacts | null;
   /** The call this socket was last handed, until it leaves it. */
-  call?: CallSpec & { identity: string };
+  call?: HandedCall;
   /** The cohort's broadcast room this socket was handed, and whether it may speak there. */
   broadcast?: { room: string; identity: string; canSpeak: boolean };
   /** Whom the last `nearby` named. */

@@ -146,6 +146,14 @@ export const Call = z
     subscribeRadius: z
       .number()
       .describe('In tiles, for proximity: how far `nearby` reaches.'),
+    mayRecord: z
+      .boolean()
+      .describe(
+        'You may record this call: you are an admin, or the cohort’s ' +
+          'professor or mentor that this designated space’s list names, and ' +
+          'people here hear each other as one room rather than by proximity. ' +
+          'The recording endpoints decide again.',
+      ),
   })
   .meta({
     id: 'Call',
