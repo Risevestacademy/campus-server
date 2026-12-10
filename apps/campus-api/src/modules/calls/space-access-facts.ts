@@ -71,16 +71,20 @@ export async function personFacts(
   return { userId, systemRole: account.systemRole, cohortId, membership };
 }
 
-/** The space as `mayEnter` reads it, with its whole list; null for no such space. */
+/**
+ * The space as `mayEnter` reads it, with its whole list, and the audio mode
+ * its recording must check; null for no such space.
+ */
 export async function spaceFacts(
   db: DbExecutor,
   spaceId: string,
-): Promise<SpaceFacts | null> {
+): Promise<(SpaceFacts & { audioMode: string }) | null> {
   const [space] = await db
     .select({
       kind: spaces.kind,
       access: spaces.access,
       retiredAt: spaces.retiredAt,
+      audioMode: spaces.audioMode,
     })
     .from(spaces)
     .where(eq(spaces.id, spaceId));

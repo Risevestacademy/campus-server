@@ -34,13 +34,14 @@ import {
 } from '../../infra/analytics/analytics.module.js';
 import { timestamptz } from '../../infra/database/timestamptz.js';
 import { isUniqueViolation } from '../../infra/database/unique-violation.js';
-import { spaces } from '../maps/schema.js';
+import { AudioMode, spaces } from '../maps/schema.js';
 import { hasAdminPowers } from '../users/schema.js';
 import {
   RecordingConflictException,
   RecordingForbiddenException,
   RecordingNotConfiguredException,
   RecordingNotFoundException,
+  RecordingNotSupportedInProximitySpaceException,
   RecordingUnavailableException,
 } from './calls.exceptions.js';
 import { RECORDING_MEDIA, type RecordingMedia } from './recording-media.js';
@@ -95,7 +96,15 @@ export class RecordingsService {
     spaceId: string,
     now: Date,
   ): Promise<CallRecording> {
-    await this.requireStaff(userId, cohortId, spaceId, now);
+    const space = await this.requireStaff(userId, cohortId, spaceId, now);
+    // LiveKit's egress records the room, not one person's hearing: in a
+    // proximity space that would be separate conversations in one video.
+    if (space.audioMode === AudioMode.Proximity) {
+      throw new RecordingNotSupportedInProximitySpaceException(
+        'Recording is not supported in proximity spaces.',
+        { cohortId, spaceId },
+      );
+    }
     const media = this.requireMedia();
     const session = await this.openSession(cohortId, spaceId);
     if (!session) {
@@ -513,7 +522,7 @@ export class RecordingsService {
     spaceId: string,
     now: Date,
     db: DbExecutor = this.db,
-  ): Promise<void> {
+  ): Promise<{ audioMode: string }> {
     const [person, space] = await Promise.all([
       personFacts(db, userId, cohortId),
       spaceFacts(db, spaceId),
@@ -536,6 +545,7 @@ export class RecordingsService {
         { cohortId, spaceId },
       );
     }
+    return space;
   }
 
   private async openSession(

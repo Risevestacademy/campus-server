@@ -1,5 +1,6 @@
 import type { ArgumentsHost } from '@nestjs/common';
 
+import { RecordingNotSupportedInProximitySpaceException } from '../../modules/calls/calls.exceptions.js';
 import { ExceptionCode } from '../exceptions/exception-code.enum.js';
 import { DomainException } from '../exceptions/domain.exception.js';
 import { DomainExceptionFilter } from './domain-exception.filter.js';
@@ -174,6 +175,22 @@ describe('DomainExceptionFilter', () => {
     expect(payload.correlationId).toBe('corr-1');
     expect(payload.err.details).toEqual({ reason: 'unreachable' });
     expect(payload.severity).toBe('warning');
+  });
+
+  it('answers 409 for a recording refused in a proximity space', () => {
+    const res = run(
+      new RecordingNotSupportedInProximitySpaceException(
+        'Recording is not supported in proximity spaces.',
+      ),
+    );
+
+    expect(res.statusCode).toBe(409);
+    expect(res.body).toEqual({
+      error: {
+        code: 'RECORDING_NOT_SUPPORTED_IN_PROXIMITY_SPACE',
+        message: 'Recording is not supported in proximity spaces.',
+      },
+    });
   });
 
   it('logs nothing on a 4xx', () => {
