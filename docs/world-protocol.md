@@ -443,6 +443,9 @@ space you stand in; you join it with a LiveKit client.
   stays is removed, and revokes the old call's token, so it cannot rejoin
   with it. A new `call` can also come without a step, when the
   space's call changes (its row appears, or its hearing or radii change).
+  A change to `call.mayRecord` alone sends a new `call` too, but it is the
+  same room with the same `url` and `token`: stay in it and just show or
+  hide the Record button.
   World restarting leaves you in your call; the `call` you get after
   reconnecting replaces it.
 - **`call.hearing`** says whom to listen to:

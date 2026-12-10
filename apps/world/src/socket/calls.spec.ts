@@ -576,6 +576,29 @@ describe('who may record the space’s call', () => {
     await leave(admin, professor);
   });
 
+  it('updates the permission without taking them out of the call', async () => {
+    const userId = randomUUID();
+    roles.set(`${userId}:${COHORT}`, 'mentor');
+    const mentor = await arrive({ userId });
+    const before = await enterLibrary(mentor);
+    expect(before).toMatchObject({ mayRecord: false });
+
+    designate([listEntry(userId)]);
+    await world.gateway.spacesChanged();
+
+    await expect.poll(() => calls(mentor).at(-1)?.mayRecord).toBe(true);
+    expect(removedFor(mentor)).not.toContain(before.room);
+
+    const after = calls(mentor).at(-1);
+    expect(after).toMatchObject({
+      room: before.room,
+      url: before.url,
+      token: before.token,
+      hearing: 'room',
+    });
+    await leave(mentor);
+  });
+
   it('refuses a professor the space’s list does not name', async () => {
     const userId = randomUUID();
     roles.set(`${userId}:${COHORT}`, 'professor');

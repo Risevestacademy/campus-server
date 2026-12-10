@@ -15,6 +15,14 @@ export interface CallSpec {
   mayRecord: boolean;
 }
 
+/** The call this socket was last handed, and what it may join it with. */
+export interface HandedCall extends CallSpec {
+  identity: string;
+  /** Null while the token is being minted. */
+  url: string | null;
+  token: string | null;
+}
+
 /**
  * avatar: stands for the account on the map. watcher: sees the cohort and
  * may set the avatar's status and speak as it, but has no avatar of its own.
@@ -65,7 +73,7 @@ export interface Connection {
    */
   membership: CohortMembershipFacts | null;
   /** The call this socket was last handed, until it leaves it. */
-  call?: CallSpec & { identity: string };
+  call?: HandedCall;
   /** The cohort's broadcast room this socket was handed, and whether it may speak there. */
   broadcast?: { room: string; identity: string; canSpeak: boolean };
   /** Whom the last `nearby` named. */

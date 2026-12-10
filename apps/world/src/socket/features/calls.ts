@@ -54,15 +54,32 @@ export function createCalls(
     };
   }
 
+  /**
+   * Whether the two are the same call: what would need a new token and a
+   * rejoin. `mayRecord` is not part of it; a change there updates the frame
+   * the socket already holds, without taking it out of the room.
+   */
   function sameCall(a: CallSpec | null, b: CallSpec | undefined): boolean {
     if (!a || !b) return !a && !b;
     return (
       a.room === b.room &&
       a.hearing === b.hearing &&
       a.audibleRadius === b.audibleRadius &&
-      a.subscribeRadius === b.subscribeRadius &&
-      a.mayRecord === b.mayRecord
+      a.subscribeRadius === b.subscribeRadius
     );
+  }
+
+  /** The wire frame for a call, without the internal identity. */
+  function frameOf(call: CallSpec, url: string, token: string) {
+    return {
+      room: call.room,
+      hearing: call.hearing,
+      audibleRadius: call.audibleRadius,
+      subscribeRadius: call.subscribeRadius,
+      mayRecord: call.mayRecord,
+      url,
+      token,
+    };
   }
 
   /**
@@ -117,7 +134,7 @@ export function createCalls(
       return;
     }
     const identity = participantIdentity(connection.userId);
-    connection.call = { ...call, identity };
+    connection.call = { ...call, identity, url: null, token: null };
     let token;
     try {
       token = await mintRoomToken(media, {
@@ -142,9 +159,10 @@ export function createCalls(
     // Walked on, or gone, while the token was minted: that call is stale.
     if (connection.call?.identity !== identity || !connections.has(connection))
       return;
+    connection.call = { ...call, identity, url: token.url, token: token.token };
     send(connection.socket, {
       type: 'call',
-      call: { ...call, url: token.url, token: token.token },
+      call: frameOf(call, token.url, token.token),
     });
   }
 
@@ -152,9 +170,21 @@ export function createCalls(
   function refresh(): void {
     if (!media || isStopping()) return;
     for (const connection of connections.all()) {
-      if (!sameCall(callFor(connection), connection.call)) {
+      const next = callFor(connection);
+      if (!sameCall(next, connection.call)) {
         void join(connection);
+        continue;
       }
+      const call = connection.call;
+      if (!next || !call || next.mayRecord === call.mayRecord) continue;
+      connection.call = { ...call, mayRecord: next.mayRecord };
+      const { url, token } = connection.call;
+      if (url === null || token === null) continue;
+      // The same room and token: only the Record button changes.
+      send(connection.socket, {
+        type: 'call',
+        call: frameOf(connection.call, url, token),
+      });
     }
   }
 
