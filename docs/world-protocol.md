@@ -454,6 +454,11 @@ space you stand in; you join it with a LiveKit client.
     tiles, using the positions you already draw. `nearby` comes whenever
     the list changes, and can arrive before the `call` it belongs to: keep
     the latest. Stepping out of a proximity space sends an empty one.
+- **`call.mayRecord`** is true when you may start and stop a recording of
+  this call: an admin, or the cohort's professor or mentor that this
+  designated space's list names, and only where people hear each other as
+  one room. It is always false in a proximity space. Show the Record
+  button from it; the recording endpoints decide again.
 - **A participant's identity** is their user id, a colon, and a suffix that
   changes each time they join. Match it to `nearby` and to avatars by the
   part before the colon.

@@ -1,6 +1,7 @@
 import { parseSpaceRoomName, userIdOfIdentity } from '@campus/media';
 import { DEFAULT_SPACE_KEY, signSessionToken } from '@campus/contracts';
 import { SessionScope } from '@campus/contracts';
+import { SPACE_ACCESS, type SpaceGrantFacts } from '@campus/space-access';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { randomUUID } from 'node:crypto';
@@ -34,7 +35,12 @@ const lookups = { failing: false, micOff: false, absent: false };
 const refusals = { left: 0, seen: 0 };
 let livekit: Server;
 
-function space(id: string, audioMode: string, radius = 1): WorldSpace {
+function space(
+  id: string,
+  audioMode: string,
+  radius = 1,
+  overrides: Partial<WorldSpace> = {},
+): WorldSpace {
   return {
     id,
     kind: 'meeting_room',
@@ -46,10 +52,26 @@ function space(id: string, audioMode: string, radius = 1): WorldSpace {
     audibleRadius: radius,
     subscribeRadius: radius,
     hysteresisFactor: 1.5,
+    ...overrides,
+  };
+}
+
+/** An entry on a designated space's list naming one person, live since forever. */
+function listEntry(userId: string): SpaceGrantFacts {
+  return {
+    toUserId: userId,
+    toTrackId: null,
+    toCohortRole: null,
+    toSystemRole: null,
+    toGroupId: null,
+    validFrom: new Date(0),
+    validTo: null,
   };
 }
 
 const spaces = new Map<string, WorldSpace>();
+/** `userId:cohortId` to the role in that cohort; professor unless a test says otherwise. */
+const roles = new Map<string, string>();
 const admins = new Set<string>();
 /** What the database says is published; null until a test publishes one. */
 let publishedKey: string | null = null;
@@ -73,9 +95,9 @@ const accounts = {
         seatKey(seat),
         {
           cohortId: seat.cohortId,
-          role: 'professor',
+          role: roles.get(`${seat.userId}:${seat.cohortId}`) ?? 'professor',
           leftAt: null,
-          status: null,
+          status: 'active',
           accessExpiresAt: null,
           trackId: null,
           mentorshipGroupId: null,
@@ -216,6 +238,7 @@ beforeEach(async () => {
   refusals.seen = 0;
   publishedKey = null;
   admins.clear();
+  roles.clear();
   spaces.clear();
   spaces.set(DEFAULT_SPACE_KEY, space(CORRIDOR, 'proximity'));
   spaces.set('library', space(LIBRARY, 'boundary'));
@@ -493,6 +516,136 @@ describe('the call for the space you stand in', () => {
     await expect
       .poll(() => removedFor(ada))
       .toEqual([(message.call as { room: string }).room]);
+  });
+});
+
+describe('who may record the space’s call', () => {
+  /** Walks into the library and returns the call frame that hands it over. */
+  async function enterLibrary(conn: Conn) {
+    const from = conn.messages.findIndex((m) => m.type === 'call') + 1;
+    for (const seq of [1, 2, 3]) await step(conn, 'right', seq);
+    const { call } = await waitFor(conn, (m) => m.type === 'call', from);
+    return call as Record<string, unknown>;
+  }
+
+  function designate(grants: SpaceGrantFacts[], audioMode = 'boundary') {
+    spaces.set(
+      'library',
+      space(LIBRARY, audioMode, 1, {
+        access: SPACE_ACCESS.Designated,
+        grants,
+      }),
+    );
+  }
+
+  it('lets the designated professor record a normal room', async () => {
+    const userId = randomUUID();
+    roles.set(`${userId}:${COHORT}`, 'professor');
+    designate([listEntry(userId)]);
+    await world.gateway.spacesChanged();
+    const professor = await arrive({ userId });
+
+    const call = await enterLibrary(professor);
+
+    expect(call).toMatchObject({ mayRecord: true, hearing: 'room' });
+    await leave(professor);
+  });
+
+  it('lets the designated mentor record a normal room', async () => {
+    const userId = randomUUID();
+    roles.set(`${userId}:${COHORT}`, 'mentor');
+    designate([listEntry(userId)]);
+    await world.gateway.spacesChanged();
+    const mentor = await arrive({ userId });
+
+    const call = await enterLibrary(mentor);
+
+    expect(call).toMatchObject({ mayRecord: true, hearing: 'room' });
+    await leave(mentor);
+  });
+
+  it('decides for each person in the room, not for the room', async () => {
+    const admin = await arrive({ admin: true });
+    const professor = await arrive();
+
+    const adminCall = await enterLibrary(admin);
+    const professorCall = await enterLibrary(professor);
+
+    expect(adminCall).toMatchObject({ mayRecord: true });
+    expect(professorCall).toMatchObject({ mayRecord: false });
+    await leave(admin, professor);
+  });
+
+  it('refuses a professor the space’s list does not name', async () => {
+    const userId = randomUUID();
+    roles.set(`${userId}:${COHORT}`, 'professor');
+    const professor = await arrive({ userId });
+
+    const call = await enterLibrary(professor);
+
+    expect(call).toMatchObject({ mayRecord: false, hearing: 'room' });
+    await leave(professor);
+  });
+
+  it('refuses a mentor the space’s list does not name', async () => {
+    const userId = randomUUID();
+    roles.set(`${userId}:${COHORT}`, 'mentor');
+    const mentor = await arrive({ userId });
+
+    const call = await enterLibrary(mentor);
+
+    expect(call).toMatchObject({ mayRecord: false, hearing: 'room' });
+    await leave(mentor);
+  });
+
+  it('refuses a student, even one the space’s list names', async () => {
+    const userId = randomUUID();
+    roles.set(`${userId}:${COHORT}`, 'student');
+    designate([listEntry(userId)]);
+    await world.gateway.spacesChanged();
+    const student = await arrive({ userId });
+
+    const call = await enterLibrary(student);
+
+    expect(call).toMatchObject({ mayRecord: false, hearing: 'room' });
+    await leave(student);
+  });
+
+  it.each([
+    ['a designated professor', 'professor'],
+    ['an admin', 'admin'],
+  ])('refuses %s in a proximity space', async (_, who) => {
+    const userId = randomUUID();
+    const admin = who === 'admin';
+    if (!admin) roles.set(`${userId}:${COHORT}`, who);
+    designate([listEntry(userId)], 'proximity');
+    await world.gateway.spacesChanged();
+    const conn = await arrive({ userId, admin });
+
+    const call = await enterLibrary(conn);
+
+    expect(call).toMatchObject({ mayRecord: false, hearing: 'proximity' });
+    await leave(conn);
+  });
+
+  it('keeps the rest of the call frame and the broadcast permission', async () => {
+    const ada = await arrive();
+    const { call } = await waitFor(ada, (m) => m.type === 'call');
+
+    expect(call).toMatchObject({
+      hearing: 'proximity',
+      audibleRadius: 1,
+      subscribeRadius: 1,
+      mayRecord: false,
+    });
+    expect((call as { token?: string }).token).toEqual(expect.any(String));
+
+    const { call: broadcast } = await waitFor(
+      ada,
+      (m) => m.type === 'broadcast',
+    );
+    expect(broadcast).toMatchObject({ canSpeak: false });
+    await leave(ada);
   });
 });
 

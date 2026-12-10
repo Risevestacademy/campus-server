@@ -263,14 +263,14 @@ describe('notice wall (e2e)', () => {
           cohortId: c1.id,
           userId: guestLive.id,
           role: CohortRole.Guest,
-          accessExpiresAt: new Date('2026-12-01T00:00:00.000Z'),
+          accessExpiresAt: new Date(Date.now() + 86_400_000),
         },
         {
           cohortId: c1.id,
           userId: guestOnTrack.id,
           role: CohortRole.Guest,
           cohortTrackId: c1t1.id,
-          accessExpiresAt: new Date('2026-12-01T00:00:00.000Z'),
+          accessExpiresAt: new Date(Date.now() + 86_400_000),
         },
         {
           cohortId: c1.id,

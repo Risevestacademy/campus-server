@@ -11,6 +11,8 @@ export interface CallSpec {
   hearing: 'room' | 'proximity';
   audibleRadius: number;
   subscribeRadius: number;
+  /** Whether this socket's person may record this space's call. */
+  mayRecord: boolean;
 }
 
 /**

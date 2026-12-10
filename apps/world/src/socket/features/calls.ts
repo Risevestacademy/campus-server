@@ -4,9 +4,10 @@ import {
   participantRemover,
   spaceRoomName,
 } from '@campus/media';
+import { mayStaff } from '@campus/space-access';
 
 import type { mediaCredentials } from '../../infra/env.js';
-import type { CallSpec, Connection } from '../connections.js';
+import { personOf, type CallSpec, type Connection } from '../connections.js';
 import type { WorldContext } from '../context.js';
 import type { Doors } from './doors.js';
 
@@ -45,6 +46,11 @@ export function createCalls(
       hearing: space.audioMode === 'proximity' ? 'proximity' : 'room',
       audibleRadius: space.audibleRadius,
       subscribeRadius: space.subscribeRadius,
+      // Proximity spaces have no room to record; elsewhere, the same staff
+      // rule the recording endpoints use decides for this person.
+      mayRecord:
+        space.audioMode !== 'proximity' &&
+        mayStaff(personOf(connection), space, new Date()),
     };
   }
 
@@ -54,7 +60,8 @@ export function createCalls(
       a.room === b.room &&
       a.hearing === b.hearing &&
       a.audibleRadius === b.audibleRadius &&
-      a.subscribeRadius === b.subscribeRadius
+      a.subscribeRadius === b.subscribeRadius &&
+      a.mayRecord === b.mayRecord
     );
   }
 

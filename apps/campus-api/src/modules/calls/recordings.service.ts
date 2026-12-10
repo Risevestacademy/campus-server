@@ -8,7 +8,7 @@ import {
   type StartedRecording,
 } from '@campus/media';
 import type { EventProperties } from '@campus/analytics';
-import { COHORT_ROLES, SPACE_ACCESS, mayEnter } from '@campus/space-access';
+import { mayStaff } from '@campus/space-access';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   and,
@@ -35,7 +35,6 @@ import {
 import { timestamptz } from '../../infra/database/timestamptz.js';
 import { isUniqueViolation } from '../../infra/database/unique-violation.js';
 import { spaces } from '../maps/schema.js';
-import { hasAdminPowers } from '../users/schema.js';
 import {
   RecordingConflictException,
   RecordingForbiddenException,
@@ -66,11 +65,6 @@ interface LiveRecording {
   /** Its session has closed: the run it was started in is over. */
   closed: boolean;
 }
-
-const STAFF_ROLES: readonly string[] = [
-  COHORT_ROLES.Professor,
-  COHORT_ROLES.Mentor,
-];
 
 /**
  * Recordings of a space's call. Staff start and stop them; LiveKit records
@@ -523,14 +517,7 @@ export class RecordingsService {
         spaceId,
       });
     }
-    const staff =
-      person !== null &&
-      (hasAdminPowers(person.systemRole) ||
-        (person.membership !== null &&
-          STAFF_ROLES.includes(person.membership.role) &&
-          space.access === SPACE_ACCESS.Designated)) &&
-      mayEnter(person, space, now);
-    if (!staff) {
+    if (person === null || !mayStaff(person, space, now)) {
       throw new RecordingForbiddenException(
         "Only admins, and the cohort's professors and mentors in a designated space whose list names them, record its call",
         { cohortId, spaceId },
