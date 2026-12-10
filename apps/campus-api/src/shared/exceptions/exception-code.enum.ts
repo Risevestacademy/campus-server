@@ -19,6 +19,12 @@ export enum ExceptionCode {
    */
   InviteExpired = 'INVITE_EXPIRED',
   SpaceAtCapacity = 'SPACE_AT_CAPACITY',
+  /**
+   * LiveKit records the whole room, which in a proximity space would capture
+   * conversations between people who might not hear one another. Recording
+   * there is refused rather than made to depend on where anyone stands.
+   */
+  RecordingNotSupportedInProximitySpace = 'RECORDING_NOT_SUPPORTED_IN_PROXIMITY_SPACE',
   InviteRequired = 'INVITE_REQUIRED',
   AccountSuspended = 'ACCOUNT_SUSPENDED',
   RateLimited = 'RATE_LIMITED',
@@ -61,6 +67,7 @@ export function mapExceptionCodeToStatus(code: ExceptionCode): number {
     case ExceptionCode.InviteAlreadyDeclined:
     case ExceptionCode.InviteRevoked:
     case ExceptionCode.SpaceAtCapacity:
+    case ExceptionCode.RecordingNotSupportedInProximitySpace:
       return 409;
     case ExceptionCode.UploadTooLarge:
       return 413;

@@ -10,6 +10,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { fileURLToPath } from 'node:url';
 
+import { ExceptionCode } from '../../shared/exceptions/exception-code.enum.js';
 import { CohortRole, cohortMembers, cohorts } from '../cohorts/schema.js';
 import {
   AudioMode,
@@ -25,6 +26,7 @@ import {
   RecordingForbiddenException,
   RecordingNotConfiguredException,
   RecordingNotFoundException,
+  RecordingNotSupportedInProximitySpaceException,
   RecordingUnavailableException,
 } from './calls.exceptions.js';
 import type { RecordingMedia } from './recording-media.js';
@@ -58,6 +60,7 @@ let cohortId: string;
 let classroom: string;
 let library: string;
 let lab: string;
+let grounds: string;
 let professor: string;
 let guest: string;
 let admin: string;
@@ -136,7 +139,11 @@ beforeEach(async () => {
     .insert(maps)
     .values({ key: 'campus', name: 'Campus' })
     .returning();
-  const space = (key: string, access: SpaceAccess) =>
+  const space = (
+    key: string,
+    access: SpaceAccess,
+    audioMode = AudioMode.Boundary,
+  ) =>
     db
       .insert(spaces)
       .values({
@@ -144,7 +151,7 @@ beforeEach(async () => {
         key,
         name: key,
         kind: SpaceKind.Classroom,
-        audioMode: AudioMode.Boundary,
+        audioMode,
         access,
       })
       .returning()
@@ -152,6 +159,7 @@ beforeEach(async () => {
   classroom = await space('classroom', SpaceAccess.Designated);
   library = await space('library', SpaceAccess.Normal);
   lab = await space('lab', SpaceAccess.Designated);
+  grounds = await space('grounds', SpaceAccess.Normal, AudioMode.Proximity);
   const [cohort] = await db
     .insert(cohorts)
     .values({ name: 'C1', code: 'C1' })
@@ -195,6 +203,27 @@ describe('starting a recording', () => {
       status: RecordingStatus.Starting,
       startedBy: professor,
       providerEgressId: 'EG_1',
+    });
+  });
+
+  it('refuses a proximity space, and starts nothing there', async () => {
+    await openCall(grounds);
+
+    await expect(service.start(admin, cohortId, grounds, NOW)).rejects.toThrow(
+      RecordingNotSupportedInProximitySpaceException,
+    );
+
+    expect(media.started).toEqual([]);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('answers a proximity space with its own 409 code', async () => {
+    await openCall(grounds);
+
+    await expect(
+      service.start(admin, cohortId, grounds, NOW),
+    ).rejects.toMatchObject({
+      code: ExceptionCode.RecordingNotSupportedInProximitySpace,
     });
   });
 

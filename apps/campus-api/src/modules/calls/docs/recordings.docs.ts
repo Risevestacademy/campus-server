@@ -51,7 +51,8 @@ export function ApiStartRecording(): MethodDecorator {
     ApiConflictResponse({
       type: ApiErrorResponseDto,
       description:
-        'No call is going on in the space, or it is already being recorded.',
+        'No call is going on in the space, it is already being recorded, or ' +
+        'it is a proximity space (RECORDING_NOT_SUPPORTED_IN_PROXIMITY_SPACE).',
     }),
     ApiServiceUnavailableResponse({
       type: ApiErrorResponseDto,

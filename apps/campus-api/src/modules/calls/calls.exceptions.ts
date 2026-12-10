@@ -33,6 +33,14 @@ export class RecordingConflictException extends DomainException {
   readonly code = ExceptionCode.Conflict;
 }
 
+/**
+ * LiveKit records the whole room, so in a proximity space it would capture
+ * separate conversations the starting staff member need not hear together.
+ */
+export class RecordingNotSupportedInProximitySpaceException extends DomainException {
+  readonly code = ExceptionCode.RecordingNotSupportedInProximitySpace;
+}
+
 export class CallChatNotFoundException extends DomainException {
   readonly code = ExceptionCode.NotFound;
 }
